@@ -1,0 +1,30 @@
+Bootstrap:docker
+From: ubuntu:22.04
+
+%labels
+    Author FedericoPinto02
+
+%post
+    # Install build tools
+    apt-get update && apt-get install -y \
+        build-essential \
+        cmake \
+        git \
+        && rm -rf /var/lib/apt/lists/*
+
+    # Create build directory
+    mkdir -p /opt/app/build
+
+%files
+. /opt/app
+
+%environment
+    export PATH=/opt/app/build:$PATH
+
+%post
+    cd /opt/app/build
+    cmake ..
+    make
+
+%runscript
+    exec /opt/app/build/convert_grayscale "$@"

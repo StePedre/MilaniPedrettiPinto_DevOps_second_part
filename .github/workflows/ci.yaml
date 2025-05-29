@@ -1,107 +1,108 @@
 # License: MIT
-# Reworked workflow: build & deploy a Singularity container
+# This GitHub Actions workflow is released under the MIT License.
+# See the LICENSE file in the repository root.
 
-name: Build & Deploy Singularity Container
+name: Build and Run Singularity Container
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
-      target_env:
+      environment:
         description: "Target environment"
         required: true
         default: "main"
+  push:
+    branches: [main]
 
 jobs:
-  compile_and_deploy:
+  build-run:
     runs-on: ubuntu-latest
-    environment: ${{ github.event.inputs.target_env || github.ref_name }}
-
+    environment: ${{ github.event.inputs.environment || github.ref_name }}
     env:
-      TARGET_DIR: ${{ vars.WORKING_PATH   || '.' }}
-      DATA_INPUT_DIR: ${{ vars.INPUT_FOLDER }}
-      CONVERT_MODE: ${{ vars.GREYSCALE_METHOD }}
-      SSH_USER: ${{ secrets.SSH_USERNAME }}
-      SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-      SSH_CERT: ${{ secrets.SSH_CERTIFICATE }}
-      REMOTE_HOST: ${{ secrets.CLUSTER_URL }}
+      WORKING_PATH: ${{ vars.WORKING_PATH || '.'}}}
+      INPUT_FOLDER: ${{ vars.INPUT_FOLDER}}
+      GREYSCALE_METHOD: ${{ vars.GREYSCALE_METHOD}}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_CERTIFICATE: ${{ secrets.SSH_CERTIFICATE }}
+      CLUSTER_URL: ${{ secrets.CLUSTER_URL }}
 
     steps:
-      # 1. Check out the repository
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v3
         with:
-          submodules: recursive
+          submodules: true
 
-      # 2. Configure, build, and test the CMake project
-      - name: Install CMake
-        uses: jwlawson/actions-setup-cmake@v2
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v1
         with:
           cmake-version: "3.27"
 
-      - name: Configure project
+      - name: Configure CMake
         run: cmake -S . -B build
 
-      - name: Build sources
+      - name: Build
         run: cmake --build build
 
-      - name: Run unit tests
+      - name: Run Tests
         run: ctest --test-dir build --output-on-failure
 
-      # 3. System dependencies required by Singularity
-      - name: Install system packages
+      - name: Install dependencies for Singularity
         run: |
-          sudo apt-get update
           sudo apt-get install -y \
-            build-essential libseccomp-dev pkg-config squashfs-tools \
-            uuid-dev cryptsetup curl wget git
+            uuid-dev \
+            build-essential \
+            libseccomp-dev \
+            pkg-config \
+            squashfs-tools \
+            cryptsetup \
+            curl wget git
 
-      # 4. Go toolchain (required by Singularity)
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.17.x"
-
-      # 5. Build and install Singularity
-      - name: Build Singularity from source
+      - name: Install Go
         run: |
-          SING_VER=3.8.7
-          wget -q https://github.com/hpcng/singularity/releases/download/v${SING_VER}/singularity-${SING_VER}.tar.gz
-          tar -xzf singularity-${SING_VER}.tar.gz
-          cd singularity-${SING_VER}
-          ./mconfig
-          make -C builddir
-          sudo make -C builddir install
+          export GOVERSION=1.17.3 OS=linux ARCH=amd64
+          wget -O /tmp/go${GOVERSION}.${OS}-${ARCH}.tar.gz \
+            https://dl.google.com/go/go${GOVERSION}.${OS}-${ARCH}.tar.gz
+          sudo tar -C /usr/local -xzf /tmp/go${GOVERSION}.${OS}-${ARCH}.tar.gz
+
+      - name: Setup Env for GO
+        run: echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc && source ~/.bashrc
+
+      - name: Install Singularity
+        run: |
+          export VERSION=3.8.7 && # adjust this as necessary \
+          wget https://github.com/hpcng/singularity/releases/download/v${VERSION}/singularity-${VERSION}.tar.gz \
+          && sudo tar -xzf singularity-${VERSION}.tar.gz \
+          && cd singularity-${VERSION} \
+          && sudo ./mconfig \
+          && sudo make -C builddir \
+          && sudo make -C builddir install
 
       - name: Verify Singularity version
         run: singularity --version
 
-      # 6. Build the container image
-      - name: Build container image
-        run: sudo singularity build convert_grayscale.sif Singularity.def
+      - name: Build Singularity Image
+        run: |
+          sudo singularity build convert_grayscale.sif Singularity.def
 
-      # 7. Configure SSH credentials
-      - name: Prepare SSH credentials
+      - name: Setup SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${SSH_KEY}"  > ~/.ssh/id_rsa
+
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          echo "${SSH_CERT}" > ~/.ssh/id_rsa-cert.pub
+
+          echo "$SSH_CERTIFICATE" > ~/.ssh/id_rsa-cert.pub
           chmod 644 ~/.ssh/id_rsa-cert.pub
+
           eval "$(ssh-agent -s)"
 
-      # 8. Transfer artifacts to the cluster
-      - name: Transfer artifacts to cluster
+      - name: Copy Image with SCP
         run: |
-          ssh -o StrictHostKeyChecking=no ${SSH_USER}@${REMOTE_HOST} "mkdir -p ${TARGET_DIR}"
-          rm -f ~/.ssh/known_hosts
-          scp -o StrictHostKeyChecking=no \
-            convert_grayscale.sif job.sh random_gen_images.py \
-            ${SSH_USER}@${REMOTE_HOST}:/g100/home/userexternal/${SSH_USER}/${TARGET_DIR}
-          rm -f ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=no $SSH_USERNAME@$CLUSTER_URL "mkdir -p $WORKING_PATH"
+          rm ~/.ssh/known_hosts
+          scp -o StrictHostKeyChecking=no ./convert_grayscale.sif ./job.sh ./random_gen_images.py $SSH_USERNAME@$CLUSTER_URL:/g100/home/userexternal/$SSH_USERNAME/$WORKING_PATH
+          rm ~/.ssh/known_hosts
 
-      # 9. Submit the batch job
-      - name: Submit batch job
-        run: |
-          ssh -o StrictHostKeyChecking=no ${SSH_USER}@${REMOTE_HOST} \
-            "cd ${TARGET_DIR} && sbatch ./job.sh '${DATA_INPUT_DIR}' '${CONVERT_MODE}'"
+      - name: Execute Container
+        run: ssh -o StrictHostKeyChecking=no $SSH_USERNAME@$CLUSTER_URL "cd $WORKING_PATH && sbatch ./job.sh '${INPUT_FOLDER}' '${GREYSCALE_METHOD}'"

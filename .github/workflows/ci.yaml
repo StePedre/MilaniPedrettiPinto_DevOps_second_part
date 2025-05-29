@@ -1,0 +1,107 @@
+# License: MIT
+# Reworked workflow: build & deploy a Singularity container
+
+name: Build & Deploy Singularity Container
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Target environment"
+        required: true
+        default: "main"
+
+jobs:
+  compile_and_deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target_env || github.ref_name }}
+
+    env:
+      TARGET_DIR: ${{ vars.WORKING_PATH   || '.' }}
+      DATA_INPUT_DIR: ${{ vars.INPUT_FOLDER }}
+      CONVERT_MODE: ${{ vars.GREYSCALE_METHOD }}
+      SSH_USER: ${{ secrets.SSH_USERNAME }}
+      SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_CERT: ${{ secrets.SSH_CERTIFICATE }}
+      REMOTE_HOST: ${{ secrets.CLUSTER_URL }}
+
+    steps:
+      # 1. Check out the repository
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # 2. Configure, build, and test the CMake project
+      - name: Install CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: "3.27"
+
+      - name: Configure project
+        run: cmake -S . -B build
+
+      - name: Build sources
+        run: cmake --build build
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      # 3. System dependencies required by Singularity
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential libseccomp-dev pkg-config squashfs-tools \
+            uuid-dev cryptsetup curl wget git
+
+      # 4. Go toolchain (required by Singularity)
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.17.x"
+
+      # 5. Build and install Singularity
+      - name: Build Singularity from source
+        run: |
+          SING_VER=3.8.7
+          wget -q https://github.com/hpcng/singularity/releases/download/v${SING_VER}/singularity-${SING_VER}.tar.gz
+          tar -xzf singularity-${SING_VER}.tar.gz
+          cd singularity-${SING_VER}
+          ./mconfig
+          make -C builddir
+          sudo make -C builddir install
+
+      - name: Verify Singularity version
+        run: singularity --version
+
+      # 6. Build the container image
+      - name: Build container image
+        run: sudo singularity build convert_grayscale.sif Singularity.def
+
+      # 7. Configure SSH credentials
+      - name: Prepare SSH credentials
+        run: |
+          mkdir -p ~/.ssh
+          echo "${SSH_KEY}"  > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          echo "${SSH_CERT}" > ~/.ssh/id_rsa-cert.pub
+          chmod 644 ~/.ssh/id_rsa-cert.pub
+          eval "$(ssh-agent -s)"
+
+      # 8. Transfer artifacts to the cluster
+      - name: Transfer artifacts to cluster
+        run: |
+          ssh -o StrictHostKeyChecking=no ${SSH_USER}@${REMOTE_HOST} "mkdir -p ${TARGET_DIR}"
+          rm -f ~/.ssh/known_hosts
+          scp -o StrictHostKeyChecking=no \
+            convert_grayscale.sif job.sh random_gen_images.py \
+            ${SSH_USER}@${REMOTE_HOST}:/g100/home/userexternal/${SSH_USER}/${TARGET_DIR}
+          rm -f ~/.ssh/known_hosts
+
+      # 9. Submit the batch job
+      - name: Submit batch job
+        run: |
+          ssh -o StrictHostKeyChecking=no ${SSH_USER}@${REMOTE_HOST} \
+            "cd ${TARGET_DIR} && sbatch ./job.sh '${DATA_INPUT_DIR}' '${CONVERT_MODE}'"

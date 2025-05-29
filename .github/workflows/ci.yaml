@@ -10,9 +10,9 @@ on:
       environment:
         description: "Target environment"
         required: true
-        default: "main"
+        default: "master"
   push:
-    branches: [main]
+    branches: [master]
 
 jobs:
   build-run:

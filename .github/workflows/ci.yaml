@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.environment || github.ref_name }}
     env:
-      WORKING_PATH: ${{ vars.WORKING_PATH || '.'}}}
+      WORKING_PATH: ${{ vars.WORKING_PATH || '.'}}
       INPUT_FOLDER: ${{ vars.INPUT_FOLDER}}
       GREYSCALE_METHOD: ${{ vars.GREYSCALE_METHOD}}
       SSH_USERNAME: ${{ secrets.SSH_USERNAME }}

@@ -28,8 +28,6 @@ We designed the following test cases to validate the grayscale conversion for ea
 
 This project relies on several environment settings that are grouped as **Variables** and **Secrets**. These must be configured in your GitHub repository settings to ensure the CI/CD pipeline runs correctly.
 
-> **Note**: The pipeline uses the Git branch name as the environment name (e.g., master). Make sure to create a GitHub Environment with the same name in the Environments section of your repository settings.
-
 
 #### Variables
 
@@ -58,7 +56,7 @@ eval "$(ssh-agent)"
 step ssh certificate <key_name> --provisioner cineca-hpc --no-password --insecure <your_cineca_email>
 ```
 
-> **Info** The **-no-password --insecure**  flags are essential because GitHub Actions does not support interactive prompts.
+>  The **-no-password --insecure**  flags are essential because GitHub Actions does not support interactive prompts.
 
 This command generates the following three files:
 - `<key_name>` – the private key
@@ -73,20 +71,7 @@ Copy the contents of:
 
 ---
 
-### Result
-
-At the end of the workflow, a folder named as your **`WORKING_PATH`** will be present on the cluster. It will contain the following files and directories:
-
-- **`convert_grayscale.sif`**: Singularity image file  
-- **`random_gen_images.py`**: Python script to generate random images  
-- **`job.sh`**: SLURM job script used to launch the container  
-- **`output/`**: Directory containing the converted grayscale images  
-- **`logs/`**: Directory containing SLURM standard output and error logs  
-- **`random_images/`**: Folder containing randomly generated images (only if no input folder is provided)
-
----
-
-### Explanation
+### Workflow
 
 The GitHub Actions workflow performs the following steps:
 
@@ -103,6 +88,19 @@ In the final step, the **`job.sh`** script is executed on the cluster. It takes 
 - **`method`**: The grayscale conversion method to be passed to the program.
 
 The script ensures the creation of the `output/` and `logs/` directories and runs the Singularity container with appropriate volume bindings.
+
+---
+
+### Result
+
+At the end of the workflow, a folder named as your **`WORKING_PATH`** will be present on the cluster. It will contain the following files and directories:
+
+- **`convert_grayscale.sif`**: Singularity image file  
+- **`random_gen_images.py`**: Python script to generate random images  
+- **`job.sh`**: SLURM job script used to launch the container  
+- **`output/`**: Directory containing the converted grayscale images  
+- **`logs/`**: Directory containing SLURM standard output and error logs  
+- **`random_images/`**: Folder containing randomly generated images (only if no input folder is provided)
 
 ---
 

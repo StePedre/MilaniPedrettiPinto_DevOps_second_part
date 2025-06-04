@@ -35,7 +35,7 @@ This project relies on several environment settings that are grouped as **Variab
 
 ### Bash Commands
 
-Follow these steps to build, deploy, or run the project locally or through CI/CD. Replace placeholders with actual values where necessary.
+Use the following commands to build, deploy, or run the project locally or via CI/CD. Make sure to replace any placeholders with the appropriate values.
 
 ```bash
 # Start the SSH agent
@@ -95,7 +95,7 @@ At the end of the workflow, a folder named as your **`WORKING_PATH`** will be pr
 During the development of this DevOps pipeline, we encountered several notable challenges:
 
 1. **Ensuring Robust Unit Tests**  
-   - *Challenge*: The reference implementation uses a compiled library (`libimage_processing.a`) following Vulkan1 style conventions. Without source-level access, crafting edge-case tests that catch miscalculations or memory issues required careful design.  
+   - *Challenge*: The reference implementation relies on a compiled library (`libimage_processing.a`), so without access to the source code, designing edge-case tests to detect miscalculations required careful planning and precision.  
    - *Solution*: We devised targeted test cases (e.g., empty images, invalid enum values, pre-initialized buffers) to exercise boundary conditions. Using Google Test’s fixtures, we generalized setup and teardown logic, ensuring each scenario is isolated and reproducible.
 
 2. **Containerizing with Singularity on a GitHub Runner**  
@@ -118,9 +118,9 @@ During the development of this DevOps pipeline, we encountered several notable c
 
 ### Team Members
 
-- ***`STEFANO PEDRETTI`*** 
-- ***`MICHELE MILANI`*** 
-- ***`FEDERICO PINTO`*** 
+- **`STEFANO PEDRETTI`**: Tester 
+- **`MICHELE MILANI`**: Tester
+- **`FEDERICO PINTO`**: DevOps
 
 
 ## License

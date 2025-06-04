@@ -1,11 +1,3 @@
-## Team Members
-
-- **`STEFANO PEDRETTI`**: Tester 
-- **`MICHELE MILANI`**: Tester
-- **`FEDERICO PINTO`**: DevOps
-
----
-
 ## Test Cases
 
 We designed the following test cases to validate the grayscale conversion for each method:
@@ -56,7 +48,7 @@ eval "$(ssh-agent)"
 step ssh certificate <key_name> --provisioner cineca-hpc --no-password --insecure <your_cineca_email>
 ```
 
->  The **-no-password --insecure**  flags are essential because GitHub Actions does not support interactive prompts.
+The **-no-password --insecure**  flags are essential because GitHub Actions does not support interactive prompts.
 
 This command generates the following three files:
 - `<key_name>` – the private key
@@ -67,7 +59,7 @@ Copy the contents of:
 - `<key_name>` into the `SSH_PRIVATE_KEY` GitHub secret
 - `<key_name>-cert.pub` into the `SSH_CERTIFICATE` GitHub secret
 
-> **Warning:** SSH certificates are only valid for 12 hours. Make sure to regenerate them if they expire.
+SSH certificates are only valid for 12 hours. Make sure to regenerate them if they expire.
 
 ---
 
@@ -106,6 +98,14 @@ At the end of the workflow, a folder named as your **`WORKING_PATH`** will be pr
 
 ## Challenges and Solutions
 
+
+---
+
+## Team Members
+
+- **`STEFANO PEDRETTI`**: Tester 
+- **`MICHELE MILANI`**: Tester
+- **`FEDERICO PINTO`**: DevOps
 
 ---
 

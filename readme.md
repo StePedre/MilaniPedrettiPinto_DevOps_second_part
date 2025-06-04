@@ -11,8 +11,6 @@ We designed the following test cases to validate the grayscale conversion for ea
 - **Empty image** (`0×0`) to verify that passing an empty image yields an empty output
 - **Invalid grayscale method** to verify that the Invalid method produces zero for all pixels
 
----
-
 
 ## CI/CD Pipeline
 
@@ -34,7 +32,6 @@ This project relies on several environment settings that are grouped as **Variab
 - **`SSH_CERTIFICATE`**: The SSH certificate associated with the private key.
 - **`CLUSTER_URL`**: Cineca cluster URL
 
----
 
 ### Bash Commands
 
@@ -48,8 +45,6 @@ eval "$(ssh-agent)"
 step ssh certificate <key_name> --provisioner cineca-hpc --no-password --insecure <your_cineca_email>
 ```
 
-The **-no-password --insecure**  flags are essential because GitHub Actions does not support interactive prompts.
-
 This command generates the following three files:
 - `<key_name>` – the private key
 - `<key_name>-cert.pub` – the signed SSH certificate
@@ -61,7 +56,6 @@ Copy the contents of:
 
 SSH certificates are only valid for 12 hours. Make sure to regenerate them if they expire.
 
----
 
 ### Workflow
 
@@ -81,7 +75,7 @@ In the final step, the **`job.sh`** script is executed on the cluster. It takes 
 
 The script ensures the creation of the `output/` and `logs/` directories and runs the Singularity container with appropriate volume bindings.
 
----
+
 
 ### Result
 
@@ -94,20 +88,18 @@ At the end of the workflow, a folder named as your **`WORKING_PATH`** will be pr
 - **`logs/`**: Directory containing SLURM standard output and error logs  
 - **`random_images/`**: Folder containing randomly generated images (only if no input folder is provided)
 
----
+
 
 ## Challenges and Solutions
 
 
----
 
-## Team Members
+### Team Members
 
-- **`STEFANO PEDRETTI`**: Tester 
-- **`MICHELE MILANI`**: Tester
-- **`FEDERICO PINTO`**: DevOps
+- ***`STEFANO PEDRETTI`*** 
+- ***`MICHELE MILANI`*** 
+- ***`FEDERICO PINTO`*** 
 
----
 
 ## License
 

@@ -92,6 +92,28 @@ At the end of the workflow, a folder named as your **`WORKING_PATH`** will be pr
 
 ## Challenges and Solutions
 
+During the development of this DevOps pipeline, we encountered several notable challenges:
+
+1. **Ensuring Robust Unit Tests**  
+   - *Challenge*: The reference implementation uses a compiled library (`libimage_processing.a`) following Vulkan1 style conventions. Without source-level access, crafting edge-case tests that catch miscalculations or memory issues required careful design.  
+   - *Solution*: We devised targeted test cases (e.g., empty images, invalid enum values, pre-initialized buffers) to exercise boundary conditions. Using Google Test’s fixtures, we generalized setup and teardown logic, ensuring each scenario is isolated and reproducible.
+
+2. **Containerizing with Singularity on a GitHub Runner**  
+   - *Challenge*: Building a Singularity image (`.sif`) on GitHub’s hosted runner required installing Singularity in a typically Docker-centric environment.  
+   - *Solution*: We added explicit steps in the CI workflow to install Singularity dependencies (e.g., `libseccomp-dev`, `squashfs-tools`). By caching downloaded packages and leveraging Singularity’s build cache, we minimized build time while ensuring the image included all runtime requirements.
+
+3. **Secure Credential Management for HPC Access**  
+   - *Challenge*: Transmitting SSH credentials and certificates to the cluster without exposing them publicly.  
+   - *Solution*: We stored `SSH_PRIVATE_KEY` and `SSH_CERTIFICATE` in GitHub Secrets. In the CI workflow, these secrets are loaded into `ssh-agent` at runtime. The `step ssh certificate` command generates a time-limited certificate, eliminating long-lived credentials and reducing the attack surface.
+
+4. **Automating SLURM Job Submission**  
+   - *Challenge*: Guaranteeing that job scripts (`job.sh`) correctly map host directories into the Singularity container and that SLURM directives align with cluster policies.  
+   - *Solution*: We parameterized `job.sh` to read `input_folder` and `method` from environment variables, enabling flexibility. We included directives for standard output/error redirection (`--output=logs/%x_%j.out`, `--error=logs/%x_%j.err`) and explicit resource requests (e.g., `#SBATCH --time=00:10:00`, `#SBATCH --mem=2G`). Extensive local testing with a mock SLURM environment ensured compatibility.
+
+5. **Maintaining Consistency Across Environments**  
+   - *Challenge*: Differences between local development machines (e.g., macOS or various Linux distributions) and the HPC environment (Cineca cluster) can lead to subtle discrepancies in library versions or path structures.  
+   - *Solution*: By containerizing the application, we encapsulated dependencies and runtime environments. All developers and the CI runner use the same Singularity image, eliminating “it works on my machine” issues.
+
 
 
 ### Team Members
